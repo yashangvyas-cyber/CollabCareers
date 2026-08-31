@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useParams, Link, Navigate } from 'react-router-dom';
 import CRMLayout from '../../components/CRMLayout';
-import { Mail, Phone, Copy, Eye, MoreVertical, ExternalLink, UserCheck, EyeOff, ArrowUpDown, ArrowUp, ArrowDown, ChevronDown, UserPlus, RefreshCw, Ban, X, Pencil, MessageSquarePlus, Info, Check, Loader2 } from 'lucide-react';
+import { Mail, Phone, Copy, Eye, MoreVertical, ExternalLink, UserCheck, EyeOff, ArrowUpDown, ArrowUp, ArrowDown, ChevronDown, UserPlus, X, Pencil, MessageSquarePlus, Info, Check, Loader2 } from 'lucide-react';
 import { useApp } from '../../store/AppContext';
 import ScheduleInterviewDrawer from '../../components/ScheduleInterviewDrawer';
 import EditSectionRSP from '../../components/EditSectionRSP';
@@ -361,7 +361,7 @@ const STATUS_PIPELINE_MAP: Record<string, PipelineStateInfo> = {
 
 export default function CandidateDetailPage() {
   const { candidateId } = useParams();
-  const { candidates, applications, jobs, externalInvites, cancelExternalInvite, resendExternalInvite, updateCandidate, updateApplicationAnswers } = useApp();
+  const { candidates, applications, jobs, externalInvites, updateCandidate, updateApplicationAnswers } = useApp();
 
   const candidate = candidates.find(c => c.id === candidateId);
 
@@ -488,7 +488,6 @@ export default function CandidateDetailPage() {
   const [feedbackOpen, setFeedbackOpen] = useState<boolean[]>([]);
   const [extFbOpen, setExtFbOpen] = useState<Record<string, boolean>>({});
   const [roundMenuOpen, setRoundMenuOpen] = useState<number | null>(null);
-  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [kebabOpen, setKebabOpen] = useState(false);
   const [archiveModalOpen, setArchiveModalOpen] = useState(false);
   const [archiveRemark, setArchiveRemark] = useState('');
@@ -1317,7 +1316,7 @@ export default function CandidateDetailPage() {
                                       const displayName = inv.name || `${inv.firstName ?? ''} ${inv.lastName ?? ''}`.trim() || inv.email;
                                       const cancelled = inv.status === 'Cancelled';
                                       return (
-                                        <span key={inv.id} onMouseLeave={() => { if (confirmCancelId === inv.id) setConfirmCancelId(null); }} className={`relative group inline-flex items-center border rounded-lg py-1 px-2 text-xs font-medium gap-1.5 cursor-default ${cancelled ? 'border-dashed border-[#D1D5DB] bg-[#F9FAFB] text-[#9CA3AF]' : 'border-[#E5E7EB] bg-white text-[#374151]'}`}>
+                                        <span key={inv.id} className={`relative group inline-flex items-center border rounded-lg py-1 px-2 text-xs font-medium gap-1.5 cursor-default ${cancelled ? 'border-dashed border-[#D1D5DB] bg-[#F9FAFB] text-[#9CA3AF]' : 'border-[#E5E7EB] bg-white text-[#374151]'}`}>
                                           <span className="w-5 h-5 rounded-full text-[9px] font-black flex items-center justify-center shrink-0"
                                             style={{ backgroundColor: sty.bg, color: sty.text }}>
                                             {displayName.split(/[\s@]/).filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase()}
@@ -1355,28 +1354,6 @@ export default function CandidateDetailPage() {
                                                   </span>
                                                 );
                                               })()}
-                                              <span className="flex items-center gap-1.5 mt-2.5 pt-2 border-t border-[#F3F4F6]">
-                                                {!cancelled && (
-                                                  <button
-                                                    onClick={() => {
-                                                      if (confirmCancelId === inv.id) {
-                                                        cancelExternalInvite(inv.id);
-                                                        setConfirmCancelId(null);
-                                                        setSchedToast(`Invitation cancelled for ${inv.email}`);
-                                                        setTimeout(() => setSchedToast(''), 3000);
-                                                      } else {
-                                                        setConfirmCancelId(inv.id); // two-step confirm — moving away resets
-                                                      }
-                                                    }}
-                                                    className={`flex-1 inline-flex items-center justify-center gap-1 py-1 rounded-lg border text-[10px] font-semibold transition-colors ${confirmCancelId === inv.id ? 'bg-red-50 border-red-200 text-red-600' : 'border-[#E5E7EB] text-[#6B7280] hover:bg-red-50 hover:border-red-200 hover:text-red-600'}`}>
-                                                    <Ban className="w-3 h-3" /> {confirmCancelId === inv.id ? 'Confirm cancel?' : 'Cancel'}
-                                                  </button>
-                                                )}
-                                                <button onClick={() => { resendExternalInvite(inv.id); setSchedToast(`Invite resent to ${inv.email}`); setTimeout(() => setSchedToast(''), 3000); }}
-                                                  className="flex-1 inline-flex items-center justify-center gap-1 py-1 rounded-lg border border-[#E5E7EB] text-[10px] font-semibold text-[#6B7280] hover:bg-blue-50 hover:border-blue-200 hover:text-[#3538CD] transition-colors">
-                                                  <RefreshCw className="w-3 h-3" /> Resend
-                                                </button>
-                                              </span>
                                             </span>
                                           </span>
                                         </span>
