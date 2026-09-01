@@ -1340,20 +1340,11 @@ export default function CandidateDetailPage() {
                                                 style={{ backgroundColor: sty.bg, color: sty.text, borderColor: sty.border }}>
                                                 {inv.status}
                                               </span>
-                                              {inv.availability && (
-                                                <span className={`block text-[11px] mt-1.5 font-medium ${inv.availability.available ? 'text-green-700' : 'text-orange-700'}`}>
-                                                  {inv.availability.available ? '✓ Available' : '✕ Not available'}
-                                                  {inv.availability.note && <span className="block font-normal italic text-[#9CA3AF]">"{inv.availability.note}"</span>}
+                                              {inv.availability?.note && (
+                                                <span className="block text-[11px] mt-1.5 font-normal italic text-[#6B7280]">
+                                                  "{inv.availability.note}"
                                                 </span>
                                               )}
-                                              {inv.status === 'Invited' && (() => {
-                                                const days = Math.max(0, Math.floor((Date.now() - new Date(inv.createdAt).getTime()) / 86400000));
-                                                return (
-                                                  <span className="block text-[11px] mt-1.5 font-medium text-[#B54708]">
-                                                    No response yet · invited {days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'} ago`}
-                                                  </span>
-                                                );
-                                              })()}
                                             </span>
                                           </span>
                                         </span>
