@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { X, Info, Plus } from 'lucide-react';
+import { X, Info, Plus, Search, ChevronDown, Check, AlertTriangle } from 'lucide-react';
 import { useApp } from '../store/AppContext';
 import type { ExternalInvite, ExternalInviteContext } from '../store/types';
 import { BUSINESS_UNITS } from '../lib/businessUnits';
@@ -19,9 +19,23 @@ export interface ScheduleDrawerProps {
 }
 
 const ROUND_OPTIONS = ['Technical Round', 'HR Screening', 'Portfolio Review', 'Aptitude Test', 'Culture Fit', 'Final Round'];
-const PANEL_OPTIONS = ['Super User', 'Sarah Chen', 'James Wilson', 'Michael Park', 'Lisa Ray', 'David Kim'];
+/* Internal staff who can sit on a panel. Emails are held here so an external
+   invite can be blocked when it points at someone who is already internal —
+   inviting a colleague through the external (token-gated) flow would give them
+   a login-free link they don't need and shouldn't have. */
+const INTERNAL_PANEL: { name: string; email: string }[] = [
+  { name: 'Super User',    email: 'super.user@mindinventory.com' },
+  { name: 'Sarah Chen',    email: 'sarah.chen@mindinventory.com' },
+  { name: 'James Wilson',  email: 'james.wilson@mindinventory.com' },
+  { name: 'Michael Park',  email: 'michael.park@mindinventory.com' },
+  { name: 'Lisa Ray',      email: 'lisa.ray@mindinventory.com' },
+  { name: 'David Kim',     email: 'david.kim@mindinventory.com' },
+];
+const PANEL_OPTIONS = INTERNAL_PANEL.map(p => p.name);
 const ONLINE_MEETING_TYPES = ['Telephonic', 'Meeting Link', 'Google Meet', 'Microsoft Teams'];
 const DURATIONS = ['15', '30', '45', '60', 'Custom'];
+
+type SavedPanelist = { firstName: string; lastName: string; email: string };
 
 function Label({ children, req }: { children: ReactNode; req?: boolean }) {
   return (
@@ -35,7 +49,7 @@ export default function ScheduleInterviewDrawer({
   candidateName, candidateId, jobTitle, businessUnit, evaluationCriteria,
   resumeUrl, roundCount, open, onClose, onScheduled,
 }: ScheduleDrawerProps) {
-  const { addExternalPanelists } = useApp();
+  const { addExternalPanelists, externalInvites } = useApp();
 
   const [schedRound, setSchedRound] = useState('');
   const [schedEvalCriteria, setSchedEvalCriteria] = useState<string[]>([]);
@@ -69,9 +83,62 @@ export default function ScheduleInterviewDrawer({
   };
   const [extLast, setExtLast] = useState('');
   const [extEmail, setExtEmail] = useState('');
-  const [extPanelists, setExtPanelists] = useState<{ firstName: string; lastName: string; email: string }[]>([]);
+  const [extPanelists, setExtPanelists] = useState<{ firstName: string; lastName: string; email: string; isNew?: boolean }[]>([]);
   const [extError, setExtError] = useState('');
   const [extEnabled, setExtEnabled] = useState(false);
+  /* The ad-hoc form is collapsed by default — picking someone already on record
+     is the common case, so the drawer opens on the short version. */
+  const [extShowNew, setExtShowNew] = useState(false);
+  const [extQuery, setExtQuery] = useState('');
+  const [extOpen, setExtOpen] = useState(false);
+  /* Rule 2: an ad-hoc email that already exists on record isn't an error — offer
+     the saved record instead of silently creating a near-duplicate. */
+  const [extDupSuggestion, setExtDupSuggestion] = useState<SavedPanelist | null>(null);
+  const extBoxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (extBoxRef.current && !extBoxRef.current.contains(e.target as Node)) setExtOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
+
+  /* Every external panelist ever invited, de-duplicated by email. This is the
+     "directory" — no separate store is needed, it grows as people get invited. */
+  const savedPanelists = useMemo<SavedPanelist[]>(() => {
+    const byEmail = new Map<string, SavedPanelist>();
+    for (const inv of externalInvites) {
+      const key = inv.email.trim().toLowerCase();
+      if (!key || byEmail.has(key)) continue;
+      const first = inv.firstName ?? inv.name?.split(' ')[0] ?? '';
+      const last = inv.lastName ?? inv.name?.split(' ').slice(1).join(' ') ?? '';
+      byEmail.set(key, { firstName: first, lastName: last, email: inv.email.trim() });
+    }
+    return [...byEmail.values()].sort((a, b) =>
+      `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`));
+  }, [externalInvites]);
+
+  const addedEmails = useMemo(
+    () => new Set(extPanelists.map(p => p.email.toLowerCase())),
+    [extPanelists]);
+
+  /* Rule 1: anyone already on this round drops out of the list entirely. */
+  const savedOptions = useMemo(() => {
+    const q = extQuery.trim().toLowerCase();
+    return savedPanelists
+      .filter(p => !addedEmails.has(p.email.toLowerCase()))
+      .filter(p => !q
+        || `${p.firstName} ${p.lastName}`.toLowerCase().includes(q)
+        || p.email.toLowerCase().includes(q));
+  }, [savedPanelists, addedEmails, extQuery]);
+
+  const selectSaved = (p: SavedPanelist) => {
+    setExtPanelists(prev => [...prev, { ...p }]);
+    setExtQuery('');
+    setExtError('');
+    setExtDupSuggestion(null);
+  };
 
   const handleAddExtPanelist = () => {
     const firstName = extFirst.trim();
@@ -90,8 +157,23 @@ export default function ScheduleInterviewDrawer({
       setExtError('This email has already been added.');
       return;
     }
-    setExtPanelists(prev => [...prev, { firstName, lastName, email }]);
-    setExtFirst(''); setExtLast(''); setExtEmail(''); setExtError('');
+    // Rule 3 — an internal colleague must not be invited through the external,
+    // token-gated flow. Hard block.
+    const internal = INTERNAL_PANEL.find(m => m.email.toLowerCase() === email.toLowerCase());
+    if (internal) {
+      setExtDupSuggestion(null);
+      setExtError(`${internal.name} is an internal panel member — add them under Interview Panel instead.`);
+      return;
+    }
+    // Rule 2 — already on record: don't create a second copy, offer the saved one.
+    const known = savedPanelists.find(p => p.email.toLowerCase() === email.toLowerCase());
+    if (known) {
+      setExtError('');
+      setExtDupSuggestion(known);
+      return;
+    }
+    setExtPanelists(prev => [...prev, { firstName, lastName, email, isNew: true }]);
+    setExtFirst(''); setExtLast(''); setExtEmail(''); setExtError(''); setExtDupSuggestion(null);
   };
 
   const resetForm = () => {
@@ -100,6 +182,7 @@ export default function ScheduleInterviewDrawer({
     setSchedDuration('60'); setSchedCustomDuration(''); setSchedAdditionalInfo('');
     setSendEmailCandidate(true); setSendEmailPanel(true);
     setExtFirst(''); setExtLast(''); setExtEmail(''); setExtPanelists([]); setExtError(''); setExtEnabled(false);
+    setExtShowNew(false); setExtQuery(''); setExtOpen(false); setExtDupSuggestion(null);
   };
 
   const handleSubmit = () => {
@@ -241,7 +324,7 @@ export default function ScheduleInterviewDrawer({
                 <input type="checkbox" checked={extEnabled}
                   onChange={e => {
                     setExtEnabled(e.target.checked);
-                    if (!e.target.checked) { setExtFirst(''); setExtLast(''); setExtEmail(''); setExtPanelists([]); setExtError(''); }
+                    if (!e.target.checked) { setExtFirst(''); setExtLast(''); setExtEmail(''); setExtPanelists([]); setExtError(''); setExtShowNew(false); setExtQuery(''); setExtOpen(false); setExtDupSuggestion(null); }
                   }}
                   className="w-4 h-4 rounded border-[#D1D5DB] text-[#3538CD] focus:ring-[#3538CD]" />
                 <span className="text-xs font-medium text-[#374151]">Invite external panelists</span>
@@ -250,20 +333,75 @@ export default function ScheduleInterviewDrawer({
 
             {extEnabled && (
               <div className="mt-2.5">
-                {/* Structured mini-form — captures first name, last name & email per panelist */}
-                <div className="border border-[#E5E7EB] rounded-lg p-2.5 space-y-2 bg-[#FAFAFB]">
+                {/* Saved panelists — the primary path. Mirrors staging's
+                    .select-employee multi-select: search, pick, chips below. */}
+                <div className="relative" ref={extBoxRef}>
+                  <button type="button" onClick={() => setExtOpen(o => !o)}
+                    className="w-full flex items-center gap-2 border border-[#E5E7EB] rounded-lg px-2.5 py-2 bg-white text-left focus:outline-none focus:ring-2 focus:ring-[#3538CD]/20 focus:border-[#3538CD]">
+                    <Search className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
+                    <span className="flex-1 text-sm text-[#9CA3AF] truncate">
+                      {savedPanelists.length === 0
+                        ? 'No previously invited panelists yet'
+                        : 'Select from previously invited panelists…'}
+                    </span>
+                    <ChevronDown className={`w-4 h-4 text-[#9CA3AF] shrink-0 transition-transform ${extOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {extOpen && (
+                    <div className="absolute z-30 mt-1 w-full bg-white border border-[#E5E7EB] rounded-lg shadow-xl overflow-hidden">
+                      <div className="p-2 border-b border-[#F3F4F6]">
+                        <input autoFocus value={extQuery} onChange={e => setExtQuery(e.target.value)}
+                          placeholder="Search by name or email"
+                          className="w-full border border-[#E5E7EB] rounded-md px-2.5 py-1.5 text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#3538CD]" />
+                      </div>
+                      <div className="max-h-52 overflow-y-auto">
+                        {savedOptions.length === 0 ? (
+                          <p className="px-3 py-4 text-xs text-[#9CA3AF] text-center">
+                            {savedPanelists.length === 0
+                              ? 'Nobody has been invited externally yet — use "Invite someone new" below.'
+                              : extQuery
+                                ? `No panelist matches "${extQuery}".`
+                                : 'Everyone on record is already added to this round.'}
+                          </p>
+                        ) : savedOptions.map(op => (
+                          <button key={op.email} type="button" onClick={() => selectSaved(op)}
+                            className="w-full text-left px-3 py-2 hover:bg-[#F4F5FA] transition-colors flex items-center gap-2">
+                            <span className="w-6 h-6 rounded-full bg-[#EEF4FF] text-[#3538CD] text-[9px] font-black flex items-center justify-center shrink-0">
+                              {`${op.firstName} ${op.lastName}`.split(' ').filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block text-xs font-semibold text-[#111827] truncate">{op.firstName} {op.lastName}</span>
+                              <span className="block text-[11px] text-[#6B7280] truncate">{op.email}</span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Ad-hoc entry — collapsed by default so the common case stays one line. */}
+                <button type="button"
+                  onClick={() => { setExtShowNew(v => !v); setExtError(''); setExtDupSuggestion(null); }}
+                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#3538CD] hover:text-[#2d30b0] transition-colors">
+                  {extShowNew ? <X className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
+                  {extShowNew ? 'Cancel' : 'Invite someone new'}
+                </button>
+
+                {extShowNew && (
+                <div className="mt-1.5 border border-[#E5E7EB] rounded-lg p-2.5 space-y-2 bg-[#FAFAFB]">
                   <div className="grid grid-cols-2 gap-2">
-                    <input value={extFirst} onChange={e => { setExtFirst(e.target.value); setExtError(''); }}
+                    <input value={extFirst} onChange={e => { setExtFirst(e.target.value); setExtError(''); setExtDupSuggestion(null); }}
                       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddExtPanelist(); } }}
                       placeholder="First name"
                       className="w-full border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-sm text-[#111827] placeholder:text-[#9CA3AF] bg-white focus:outline-none focus:ring-2 focus:ring-[#3538CD]/20 focus:border-[#3538CD]" />
-                    <input value={extLast} onChange={e => { setExtLast(e.target.value); setExtError(''); }}
+                    <input value={extLast} onChange={e => { setExtLast(e.target.value); setExtError(''); setExtDupSuggestion(null); }}
                       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddExtPanelist(); } }}
                       placeholder="Last name"
                       className="w-full border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-sm text-[#111827] placeholder:text-[#9CA3AF] bg-white focus:outline-none focus:ring-2 focus:ring-[#3538CD]/20 focus:border-[#3538CD]" />
                   </div>
                   <div className="flex gap-2">
-                    <input type="email" value={extEmail} onChange={e => { setExtEmail(e.target.value); setExtError(''); }}
+                    <input type="email" value={extEmail} onChange={e => { setExtEmail(e.target.value); setExtError(''); setExtDupSuggestion(null); }}
                       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddExtPanelist(); } }}
                       placeholder="Email address"
                       className="flex-1 min-w-0 border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-sm text-[#111827] placeholder:text-[#9CA3AF] bg-white focus:outline-none focus:ring-2 focus:ring-[#3538CD]/20 focus:border-[#3538CD]" />
@@ -278,6 +416,27 @@ export default function ScheduleInterviewDrawer({
                     ✨ Fill demo data
                   </button>
                 </div>
+                )}
+
+                {/* Rule 2 — already on record. Not an error: offer the saved record. */}
+                {extDupSuggestion && (
+                  <div className="mt-2 flex items-start gap-2 rounded-lg border border-[#FEDF89] bg-[#FFFCF5] px-2.5 py-2">
+                    <AlertTriangle className="w-3.5 h-3.5 text-[#B54708] shrink-0 mt-0.5" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-semibold text-[#B54708]">
+                        {extDupSuggestion.firstName} {extDupSuggestion.lastName} has been invited before with this email.
+                      </p>
+                      <button type="button"
+                        onClick={() => {
+                          selectSaved(extDupSuggestion);
+                          setExtFirst(''); setExtLast(''); setExtEmail(''); setExtShowNew(false);
+                        }}
+                        className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#3538CD] hover:text-[#2d30b0]">
+                        <Check className="w-3 h-3" /> Use the saved panelist
+                      </button>
+                    </div>
+                  </div>
+                )}
                 {extError && <p className="text-[11px] text-red-500 font-medium mt-1">{extError}</p>}
                 {extPanelists.length > 0 && (
                   <div className="mt-2">
@@ -287,6 +446,10 @@ export default function ScheduleInterviewDrawer({
                       {extPanelists.map(p => (
                         <span key={p.email} className="inline-flex items-center gap-1.5 max-w-full bg-[#EEF4FF] text-[#3538CD] border border-[#C7D2FE] rounded-md pl-2 pr-1 py-1 text-xs font-semibold">
                           <span className="truncate">{p.firstName} {p.lastName} <span className="font-normal text-[#6366F1]">({p.email})</span></span>
+                          {/* Never invited before — worth knowing before the email goes out. */}
+                          {p.isNew && (
+                            <span className="shrink-0 text-[8px] font-black tracking-widest text-[#B54708] bg-[#FFFAEB] border border-[#FEDF89] rounded px-1 py-px">NEW</span>
+                          )}
                           <button onClick={() => setExtPanelists(prev => prev.filter(x => x.email !== p.email))} className="shrink-0 text-[#6366F1] hover:text-red-500"><X className="w-3 h-3" /></button>
                         </span>
                       ))}
