@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import PortalLayout from '../../components/PortalLayout';
 import { 
@@ -109,6 +109,57 @@ export default function ApplicationFormPage() {
   const [jobClosed, setJobClosed] = useState(false);
   const [syncProfile, setSyncProfile] = useState(false); // "also update my profile with this data"
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false); // exit-without-saving guard
+  const [referralCode, setReferralCode] = useState('');
+  const [referralStatus, setReferralStatus] = useState<'idle' | 'verifying' | 'verified' | 'invalid'>('idle');
+  const [referrerName, setReferrerName] = useState('');
+  const referralTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Mock valid referral codes for demo
+  const VALID_REFERRAL_CODES: Record<string, string> = {
+    'REF-2026-ABCD': 'Kamlesh Suthar',
+    'REF-2026-XY12': 'Priya Sharma',
+    'REF-MI-4521': 'Rahul Mehta',
+    'REF-MI-7890': 'Sneha Patel',
+    'REF-2026-DEMO': 'Amit Joshi',
+  };
+
+  // Auto-verify referral code when it matches the format REF-XXXX-XXXX
+  useEffect(() => {
+    // Clear any pending timer
+    if (referralTimerRef.current) clearTimeout(referralTimerRef.current);
+
+    const code = referralCode.trim();
+    // Check if code matches referral format: REF- followed by groups of alphanumerics separated by hyphens
+    const isValidFormat = /^REF-[A-Z0-9]{2,}-[A-Z0-9]{2,}$/.test(code);
+
+    if (!code || !isValidFormat) {
+      if (referralStatus !== 'idle') {
+        setReferralStatus('idle');
+        setReferrerName('');
+      }
+      return;
+    }
+
+    // Debounce: wait 600ms after user stops typing, then start verification
+    referralTimerRef.current = setTimeout(() => {
+      setReferralStatus('verifying');
+      // Simulate API call with 1.5s delay
+      setTimeout(() => {
+        const name = VALID_REFERRAL_CODES[code];
+        if (name) {
+          setReferralStatus('verified');
+          setReferrerName(name);
+        } else {
+          setReferralStatus('invalid');
+          setReferrerName('');
+        }
+      }, 1500);
+    }, 600);
+
+    return () => {
+      if (referralTimerRef.current) clearTimeout(referralTimerRef.current);
+    };
+  }, [referralCode]);
 
   const [formData, setFormData] = useState(() => getDefaultFormData(currentUser));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -397,7 +448,7 @@ export default function ApplicationFormPage() {
       jobId: job.id,
       status: 'Applied',
       appliedAt: new Date().toISOString(),
-      answers: { ...formData.customAnswers, _fullFormData: formData },
+      answers: { ...formData.customAnswers, _fullFormData: formData, referralCode },
       resumeUrl: resumeName || 'Manually Filled',
     });
 
@@ -1104,6 +1155,101 @@ export default function ApplicationFormPage() {
               </div>
             </div>
 
+            {/* Referral Code */}
+            <div className="bg-white rounded-2xl border border-[#E5E7EB] shadow-sm p-6 sm:p-8">
+              <div className="flex items-center gap-2 mb-1.5">
+                <h4 className="text-sm font-black text-[#111827]">Referral Code</h4>
+                <span className="px-1.5 py-0.5 bg-[#F3F4F6] text-[#9CA3AF] rounded text-[8px] border border-[#E5E7EB] font-bold">Optional</span>
+              </div>
+              <p className="text-xs font-bold text-[#6B7280] mb-4">If someone referred you for this position, enter their referral code below.</p>
+              <div className="relative max-w-md">
+                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#9CA3AF]">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                </div>
+                <input
+                  type="text"
+                  value={referralCode}
+                  onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. REF-2026-ABCD"
+                  disabled={referralStatus === 'verifying' || referralStatus === 'verified'}
+                  className={`w-full border rounded-2xl pl-12 pr-12 py-4 text-sm font-bold focus:ring-4 focus:ring-primary/10 focus:border-primary bg-white placeholder:text-[#9CA3AF] tracking-wider uppercase transition-all duration-300 ${
+                    referralStatus === 'verified'
+                      ? 'border-emerald-400 bg-emerald-50/30'
+                      : referralStatus === 'invalid'
+                        ? 'border-red-400 bg-red-50/30'
+                        : 'border-[#E5E7EB]'
+                  }`}
+                />
+                {/* Inline status indicator inside input */}
+                <div className="absolute right-4 top-1/2 -translate-y-1/2">
+                  {referralStatus === 'verifying' && (
+                    <svg className="animate-spin w-5 h-5 text-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                  )}
+                  {referralStatus === 'verified' && (
+                    <button
+                      type="button"
+                      onClick={() => { setReferralCode(''); setReferralStatus('idle'); setReferrerName(''); }}
+                      className="w-6 h-6 rounded-full bg-[#E5E7EB] hover:bg-red-100 text-[#6B7280] hover:text-red-500 flex items-center justify-center transition-colors"
+                      title="Clear referral code"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  {referralStatus === 'invalid' && (
+                    <button
+                      type="button"
+                      onClick={() => { setReferralCode(''); setReferralStatus('idle'); setReferrerName(''); }}
+                      className="w-6 h-6 rounded-full bg-red-100 hover:bg-red-200 text-red-500 flex items-center justify-center transition-colors"
+                      title="Clear and try again"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Auto Fill button for demo scenario */}
+              {referralStatus === 'idle' && !referralCode && (
+                <button
+                  type="button"
+                  onClick={() => setReferralCode('REF-2026-ABCD')}
+                  className="mt-3 inline-flex items-center gap-2 px-4 py-2 text-[11px] font-black text-primary bg-primary/5 hover:bg-primary/10 border border-primary/20 hover:border-primary/30 rounded-xl transition-all active:scale-95 uppercase tracking-widest"
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  Auto Fill
+                </button>
+              )}
+
+              {/* Verification Result — only shown after verification completes */}
+
+              {referralStatus === 'verified' && (
+                <div className="mt-4 flex items-center gap-3 p-4 bg-emerald-50 border border-emerald-200 rounded-xl animate-in slide-in-from-top-2 duration-300">
+                  <div className="w-9 h-9 rounded-full bg-emerald-500 flex items-center justify-center shrink-0 shadow-lg shadow-emerald-500/25">
+                    <CheckCircle className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-black text-emerald-700 uppercase tracking-wider">Verified</p>
+                    <p className="text-sm font-bold text-emerald-900 mt-0.5">Referred by <span className="font-black">{referrerName}</span></p>
+                  </div>
+                </div>
+              )}
+
+              {referralStatus === 'invalid' && (
+                <div className="mt-4 flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-xl animate-in slide-in-from-top-2 duration-300">
+                  <div className="w-9 h-9 rounded-full bg-red-500 flex items-center justify-center shrink-0 shadow-lg shadow-red-500/25">
+                    <AlertTriangle className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-black text-red-700 uppercase tracking-wider">Invalid Code</p>
+                    <p className="text-sm font-bold text-red-600 mt-0.5">Please add a valid referral code.</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Action Bar spacer */}
             <div className="h-24" />
           </div>
@@ -1166,6 +1312,14 @@ export default function ApplicationFormPage() {
                         label: k, 
                         value: k.includes('URL') ? <a href={String(v)} target="_blank" className="text-primary underline flex items-center gap-1">{String(v)} <ExternalLink className="w-3 h-3" /></a> : String(v) 
                      }))
+                  ]} />
+               )}
+
+               {referralCode && referralStatus === 'verified' && (
+                  <ReviewCard title="REFERRAL" data={[
+                     { label: 'Referral Code', value: referralCode },
+                     { label: 'Referred By', value: referrerName },
+                     { label: 'Status', value: <span className="inline-flex items-center gap-1.5 text-emerald-600 font-black"><CheckCircle className="w-3.5 h-3.5" /> Verified</span> }
                   ]} />
                )}
 
