@@ -37,7 +37,7 @@ type SortKey = 'name' | 'interviews' | 'applications' | 'created' | 'updated';
 type FormState = { mode: 'add' } | { mode: 'edit'; email: string; firstName: string; lastName: string; linked: boolean };
 
 export default function ExternalPanelPage() {
-  const { externalInvites, externalPanelMembers, applications, jobs, saveExternalPanelMember, removeExternalPanelMember } = useApp();
+  const { externalInvites, externalPanelMembers, applications, jobs, saveExternalPanelMember, removeExternalPanelMember, operationalConfig } = useApp();
   const navigate = useNavigate();
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
@@ -127,10 +127,11 @@ export default function ExternalPanelPage() {
                 </div>
               </div>
               <div className="flex gap-2">
-                <button type="button" onClick={() => setForm({ mode: 'add' })}
+                {/* Add shows while Operational Config › Allow External Panelists is on (Yashang 7-Dec-2026) */}
+                {operationalConfig.allowExternalPanel && <button type="button" onClick={() => setForm({ mode: 'add' })}
                   className="outline-none font-semibold rounded-lg border hover:opacity-90 px-4 h-9 border-transparent bg-[#3538CD] text-white text-sm">
                   Add
-                </button>
+                </button>}
               </div>
             </div>
 

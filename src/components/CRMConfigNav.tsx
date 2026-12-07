@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../store/AppContext';
+import { getExternalPanelDirectory } from '../lib/externalPanel';
 
 // Existing Config module list from OperationalConfigPage.tsx and CareerPortalPage.tsx.
 const moduleItems = [
@@ -17,9 +18,10 @@ const moduleItems = [
 export default function CRMConfigNav() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { operationalConfig } = useApp();
-  // Operational Config › External Panelists switch off → the item leaves this list
-  const items = moduleItems.filter((item) => item.path !== '/crm/config/external-panel' || operationalConfig.allowExternalPanel);
+  const { operationalConfig, externalInvites, externalPanelMembers } = useApp();
+  // Yashang 7-Dec-2026: switch off + no panelist data → the item leaves this list; any panelist data → it stays (view only, no Add)
+  const hasPanelData = getExternalPanelDirectory(externalInvites, externalPanelMembers).length > 0;
+  const items = moduleItems.filter((item) => item.path !== '/crm/config/external-panel' || operationalConfig.allowExternalPanel || hasPanelData);
 
   return (
     <div className="w-[220px] shrink-0">

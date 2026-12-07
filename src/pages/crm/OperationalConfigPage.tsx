@@ -2,6 +2,7 @@ import { useState } from 'react';
 import CRMConfigNav from '../../components/CRMConfigNav';
 import CRMLayout from '../../components/CRMLayout';
 import { useApp } from '../../store/AppContext';
+import { interviewStatusOf } from '../../lib/externalPanel';
 
 /* Copied from live Recruitment › Configuration › Operational Config (staging yopmail, 7-Dec-2026):
    modules/recruitment/dom/opcfg_live_2026-12-07.html / .png — header card, accordion sections, row frame, switch,
@@ -68,8 +69,12 @@ const SelectBox = ({ label, value, disabled }: { label: string; value: string; d
 );
 
 export default function OperationalConfigPage() {
-  const { operationalConfig, saveOperationalConfig } = useApp();
+  const { operationalConfig, saveOperationalConfig, externalInvites } = useApp();
   const [allowExternal, setAllowExternal] = useState(operationalConfig.allowExternalPanel);
+  const [confirmOff, setConfirmOff] = useState(false);
+  // Yashang 7-Dec-2026: switching off is allowed; interviews already set with external panelists continue as scheduled
+  const pending = externalInvites.filter((inv) => interviewStatusOf(inv) === 'Pending').length;
+  const onSave = () => { if (operationalConfig.allowExternalPanel && !allowExternal && pending > 0) setConfirmOff(true); else saveOperationalConfig(allowExternal); };
   const [referrals, setReferrals] = useState(true);
   const [statuses, setStatuses] = useState(['Confirmed', 'Notice Period', 'Intern']);
   const [depts, setDepts] = useState(DEPARTMENTS);
@@ -94,7 +99,7 @@ export default function OperationalConfigPage() {
               </div>
               <div className="flex items-center">
                 <button type="button" className={BTN_CANCEL} onClick={() => setAllowExternal(operationalConfig.allowExternalPanel)}><div className="flex items-center justify-center gap-2">Cancel</div></button>
-                <button type="button" className={BTN_SAVE} onClick={() => saveOperationalConfig(allowExternal)}><div className="flex items-center justify-center gap-2">Save</div></button>
+                <button type="button" className={BTN_SAVE} onClick={onSave}><div className="flex items-center justify-center gap-2">Save</div></button>
               </div>
             </div>
           </div>
@@ -162,6 +167,28 @@ export default function OperationalConfigPage() {
           </div>
         </div>
       </div>
+
+      {/* Confirm — same frame as this prototype's "Are you sure" popups (External Panelists delete) */}
+      {confirmOff && (
+        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/40 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-4">
+              <p className="text-gray-900 font-semibold text-xl">Confirm — <span className="text-indigo-700">Save</span></p>
+              <button type="button" onClick={() => setConfirmOff(false)} aria-label="Close" className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"><span className="icon-x-close" /></button>
+            </div>
+            <hr className="border-t border-gray-200" />
+            <div className="p-4">
+              <div className="flex rounded-xl border border-indigo-300 bg-indigo-25 text-indigo-700 text-sm p-4">
+                <h3 className="font-semibold">{pending} pending interview{pending === 1 ? ' has' : 's have'} external panelists. They continue as scheduled. New external invites stop from now, and the External Panelists list stays in Config for viewing.</h3>
+              </div>
+            </div>
+            <div className="flex gap-3 px-4 pb-4">
+              <button type="button" onClick={() => setConfirmOff(false)} className="flex-1 h-9 rounded-lg border border-gray-300 text-gray-700 text-sm font-semibold hover:bg-gray-50 transition-colors">Cancel</button>
+              <button type="button" onClick={() => { saveOperationalConfig(false); setConfirmOff(false); }} className="flex-1 h-9 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:opacity-90 transition-colors">Yes, Save</button>
+            </div>
+          </div>
+        </div>
+      )}
     </CRMLayout>
   );
 }
