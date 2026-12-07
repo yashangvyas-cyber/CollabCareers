@@ -1503,6 +1503,7 @@ export default function CandidateDetailPage() {
       <ScheduleInterviewDrawer
         candidateName={`${firstName} ${lastName}`}
         candidateId={candidateId ?? ''}
+        applicationId={latestApp?.id}
         jobTitle={appliedJob?.title ?? 'Unknown'}
         businessUnit={appliedJob?.businessUnit ?? 'MindInventory'}
         evaluationCriteria={appliedJob?.evaluationCriteria ?? []}

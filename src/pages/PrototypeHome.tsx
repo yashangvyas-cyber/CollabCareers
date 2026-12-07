@@ -12,6 +12,7 @@ const flows = [
       { label: "Job Applicant's Details", path: '/crm/candidates/1', badge: 'Review' },
       { label: 'Portal Settings', path: '/crm/career-portal', badge: 'Config' },
       { label: 'Talent Pool', path: '/crm/talent-pool', badge: 'New' },
+      { label: 'External Panelists', path: '/crm/config/external-panel', badge: 'New' },
     ],
     icon: <Monitor className="w-6 h-6" />,
     gradient: 'from-[#3538CD] to-[#1e1b4b]',

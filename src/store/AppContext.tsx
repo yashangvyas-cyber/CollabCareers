@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { AppState, Job, Candidate, Application, PortalConfig, TalentInvite, TalentInviteStatus, TalentAvailabilityStatus, ExternalInvite, ExternalInviteStatus, ExternalAvailability, ExternalFeedback } from './types';
 import { initialState } from './seed';
+import { emailKey, findInternalPanelist, isPanelEmail } from '../lib/externalPanel';
 
 interface AppContextType extends AppState {
   addJob: (job: Job) => void;
@@ -26,6 +27,8 @@ interface AppContextType extends AppState {
   blacklistCandidate: (candidateId: string, reason: string) => void;
   discardCandidate: (candidateId: string, reason: string) => void;
   addExternalPanelists: (invites: ExternalInvite[]) => void;
+  saveExternalPanelMember: (originalEmail: string | null, firstName: string, lastName: string, email: string) => string | undefined;
+  removeExternalPanelMember: (email: string) => void;
   submitExternalAvailability: (token: string, availability: ExternalAvailability) => void;
   submitExternalFeedback: (token: string, feedback: ExternalFeedback) => void;
   cancelExternalInvite: (id: string) => void;
@@ -33,6 +36,11 @@ interface AppContextType extends AppState {
 }
 
 const STORAGE_KEY = 'collab_careers_state_v29';
+// Demo panel members removed from the seed on 7-Dec; edits of them saved in a browser are dropped too.
+const RETIRED_DEMO_EMAILS = new Set(['alice.johnson', 'bob.williams', 'carol.davis', 'dan.brown', 'eve.wilson', 'emma.clarke',
+  'grace.lee', 'rahul.krishnan', 'mara.bellor', 'emil.norvik', 'alina.veymont'].map(n => `${n}@external.com`));
+// The logged-in recruiter in this prototype (same mock user as Operational Config "Last updated by").
+export const CURRENT_RECRUITER = 'Super User';
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
@@ -125,7 +133,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Invites created via the Schedule drawer are kept as stored.
       const seededExtIds = new Set(initialState.externalInvites.map(i => i.id));
       const userExtInvites: ExternalInvite[] = (parsed.externalInvites || []).filter(
-        (i: ExternalInvite) => !seededExtIds.has(i.id)
+        // ext-bulk-* / ext-mep-* ids are seed-made: an id the seed no longer has is dropped, never kept as a user invite.
+        (i: ExternalInvite) => !seededExtIds.has(i.id) && !/^ext-(bulk|mep)-/.test(i.id)
       );
       const mergedExtInvites = [...initialState.externalInvites, ...userExtInvites];
 
@@ -137,6 +146,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         candidates: mergedCandidates,
         invites: mergedInvites,
         externalInvites: mergedExtInvites,
+        // Seeded members always come from the seed (so seed edits reach old browsers); keep only the user's own additions.
+        externalPanelMembers: [
+          ...initialState.externalPanelMembers.filter(seedMember =>
+            !(parsed.externalPanelMembers ?? []).some((saved: { id: string; email: string }) => saved.email === seedMember.email && !saved.id.startsWith('demo-external-'))),
+          ...(parsed.externalPanelMembers ?? []).filter((saved: { id: string; email: string }) =>
+            !saved.id.startsWith('demo-external-') && !RETIRED_DEMO_EMAILS.has(saved.email.toLowerCase())),
+        ],
         portalConfig: {
           ...initialState.portalConfig,
           ...(parsed.portalConfig ?? {}),
@@ -439,6 +455,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
   };
 
+  // DIVERGES: PROTOTYPE RULE — the directory record lives in the local store.
+  // originalEmail = null → Add; otherwise → Edit of that member (invited members get a stored record on first edit).
+  const saveExternalPanelMember = (originalEmail: string | null, firstName: string, lastName: string, email: string) => {
+    const address = emailKey(email);
+    const original = originalEmail ? emailKey(originalEmail) : null;
+    if (!firstName.trim() || !lastName.trim()) return 'Enter a first name and last name.';
+    if (!isPanelEmail(address)) return 'Enter a valid email address.';
+    if (findInternalPanelist(address)) return 'Use an external email address. This email belongs to an internal panel member.';
+    if (address !== original && (
+      state.externalPanelMembers.some(member => emailKey(member.email) === address) ||
+      state.externalInvites.some(invite => emailKey(invite.email) === address)
+    )) return 'This email is already in External Panelists.';
+
+    const now = new Date().toISOString();
+    setState(prev => {
+      const existing = original ? prev.externalPanelMembers.find(member => emailKey(member.email) === original) : undefined;
+      const firstInvite = original ? prev.externalInvites
+        .filter(invite => emailKey(invite.email) === original)
+        .sort((x, y) => x.createdAt.localeCompare(y.createdAt))[0] : undefined;
+      const record = {
+        id: existing?.id ?? crypto.randomUUID(),
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        email: address,
+        created_at: existing?.created_at ?? firstInvite?.createdAt ?? now,
+        created_by: existing?.created_by ?? CURRENT_RECRUITER,
+        updated_at: original ? now : undefined,
+        updated_by: original ? CURRENT_RECRUITER : undefined,
+      };
+      const others = prev.externalPanelMembers.filter(member => emailKey(member.email) !== (original ?? address));
+      return { ...prev, externalPanelMembers: [...others, record] };
+    });
+  };
+
+  const removeExternalPanelMember = (email: string) => {
+    const key = emailKey(email);
+    setState(prev => ({ ...prev, externalPanelMembers: prev.externalPanelMembers.filter(member => emailKey(member.email) !== key) }));
+  };
+
   const submitExternalAvailability = (token: string, availability: ExternalAvailability) => {
     setState(prev => ({
       ...prev,
@@ -524,6 +579,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         blacklistCandidate,
         discardCandidate,
         addExternalPanelists,
+        saveExternalPanelMember,
+        removeExternalPanelMember,
         submitExternalAvailability,
         submitExternalFeedback,
         cancelExternalInvite,

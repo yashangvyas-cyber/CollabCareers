@@ -4,10 +4,12 @@ import { X, Info, Plus, Search, ChevronDown, Check } from 'lucide-react';
 import { useApp } from '../store/AppContext';
 import type { ExternalInvite, ExternalInviteContext } from '../store/types';
 import { BUSINESS_UNITS } from '../lib/businessUnits';
+import { findInternalPanelist, getExternalPanelDirectory, INTERNAL_PANEL, isPanelEmail } from '../lib/externalPanel';
 
 export interface ScheduleDrawerProps {
   candidateName: string;
   candidateId: string;
+  applicationId?: string;
   jobTitle: string;
   businessUnit: string;
   evaluationCriteria: string[];
@@ -19,18 +21,6 @@ export interface ScheduleDrawerProps {
 }
 
 const ROUND_OPTIONS = ['Technical Round', 'HR Screening', 'Portfolio Review', 'Aptitude Test', 'Culture Fit', 'Final Round'];
-/* Internal staff who can sit on a panel. Emails are held here so an external
-   invite can be blocked when it points at someone who is already internal —
-   inviting a colleague through the external (token-gated) flow would give them
-   a login-free link they don't need and shouldn't have. */
-const INTERNAL_PANEL: { name: string; email: string }[] = [
-  { name: 'Super User',    email: 'super.user@mindinventory.com' },
-  { name: 'Sarah Chen',    email: 'sarah.chen@mindinventory.com' },
-  { name: 'James Wilson',  email: 'james.wilson@mindinventory.com' },
-  { name: 'Michael Park',  email: 'michael.park@mindinventory.com' },
-  { name: 'Lisa Ray',      email: 'lisa.ray@mindinventory.com' },
-  { name: 'David Kim',     email: 'david.kim@mindinventory.com' },
-];
 const PANEL_OPTIONS = INTERNAL_PANEL.map(p => p.name);
 const ONLINE_MEETING_TYPES = ['Telephonic', 'Meeting Link', 'Google Meet', 'Microsoft Teams'];
 const DURATIONS = ['15', '30', '45', '60', 'Custom'];
@@ -46,10 +36,10 @@ function Label({ children, req }: { children: ReactNode; req?: boolean }) {
 }
 
 export default function ScheduleInterviewDrawer({
-  candidateName, candidateId, jobTitle, businessUnit, evaluationCriteria,
+  candidateName, candidateId, applicationId, jobTitle, businessUnit, evaluationCriteria,
   resumeUrl, roundCount, open, onClose, onScheduled,
 }: ScheduleDrawerProps) {
-  const { addExternalPanelists, externalInvites } = useApp();
+  const { addExternalPanelists, externalInvites, externalPanelMembers } = useApp();
 
   const [schedRound, setSchedRound] = useState('');
   const [schedEvalCriteria, setSchedEvalCriteria] = useState<string[]>([]);
@@ -101,20 +91,9 @@ export default function ScheduleInterviewDrawer({
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
-  /* Every external panelist ever invited, de-duplicated by email. This is the
-     "directory" — no separate store is needed, it grows as people get invited. */
-  const savedPanelists = useMemo<SavedPanelist[]>(() => {
-    const byEmail = new Map<string, SavedPanelist>();
-    for (const inv of externalInvites) {
-      const key = inv.email.trim().toLowerCase();
-      if (!key || byEmail.has(key)) continue;
-      const first = inv.firstName ?? inv.name?.split(' ')[0] ?? '';
-      const last = inv.lastName ?? inv.name?.split(' ').slice(1).join(' ') ?? '';
-      byEmail.set(key, { firstName: first, lastName: last, email: inv.email.trim() });
-    }
-    return [...byEmail.values()].sort((a, b) =>
-      `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`));
-  }, [externalInvites]);
+  const savedPanelists = useMemo(() =>
+    getExternalPanelDirectory(externalInvites, externalPanelMembers).map(({ firstName, lastName, email }) => ({ firstName, lastName, email })),
+  [externalInvites, externalPanelMembers]);
 
   const addedEmails = useMemo(
     () => new Set(extPanelists.map(p => p.email.toLowerCase())),
@@ -165,8 +144,7 @@ export default function ScheduleInterviewDrawer({
       setExtError('First name, last name and email are all required.');
       return;
     }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (!isPanelEmail(email)) {
       setExtError(`"${email}" is not a valid email address.`);
       return;
     }
@@ -176,7 +154,7 @@ export default function ScheduleInterviewDrawer({
     }
     // Rule 3 — an internal colleague must not be invited through the external,
     // token-gated flow. Hard block.
-    const internal = INTERNAL_PANEL.find(m => m.email.toLowerCase() === email.toLowerCase());
+    const internal = findInternalPanelist(email);
     if (internal) {
      
       setExtError(`${internal.name} is an internal panel member — add them under Interview Panel instead.`);
@@ -230,7 +208,7 @@ export default function ScheduleInterviewDrawer({
       scheduledByRole: 'Talent Acquisition Specialist',
       scheduledAt: new Date().toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }),
       additionalInfo: schedAdditionalInfo || '-',
-      interviewStatus: 'Scheduled',
+      interviewStatus: 'Pending',
       panelSuggestion: 'Pending',
     };
     const newInvites: ExternalInvite[] = extPanelists.map((p, i) => ({
@@ -242,6 +220,7 @@ export default function ScheduleInterviewDrawer({
       accessToken: `ext-new-${Date.now()}-${i}`,
       status: 'Invited' as const,
       candidateId,
+      job_application_id: applicationId,
       roundId,
       roundNo,
       context: ctx,
@@ -358,8 +337,8 @@ export default function ScheduleInterviewDrawer({
                     <Search className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
                     <span className="flex-1 text-sm text-[#9CA3AF] truncate">
                       {savedPanelists.length === 0
-                        ? 'No previously invited panelists yet'
-                        : 'Select from previously invited panelists…'}
+                        ? 'Add an external panelist below'
+                        : 'Select external panelists…'}
                     </span>
                     <ChevronDown className={`w-4 h-4 text-[#9CA3AF] shrink-0 transition-transform ${extOpen ? 'rotate-180' : ''}`} />
                   </button>
@@ -375,7 +354,7 @@ export default function ScheduleInterviewDrawer({
                         {savedOptions.length === 0 ? (
                           <p className="px-3 py-4 text-xs text-[#9CA3AF] text-center">
                             {savedPanelists.length === 0
-                              ? 'Nobody has been invited externally yet — use "Invite someone new" below.'
+                              ? 'Use "Invite someone new" below to add a panelist.'
                               : extQuery
                                 ? `No panelist matches "${extQuery}".`
                                 : 'Everyone on record is already added to this round.'}

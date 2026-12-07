@@ -28,7 +28,7 @@ const EXT_ONLINE_CTX: ExternalInviteContext = {
   evaluationCriteria: ['Flutter expertise', 'State management', 'App store delivery experience', 'Code quality'],
   interviewPanel: ['Sarah Chen', 'Rajan Mehta'], scheduledByName: 'Sarah Chen', scheduledByRole: 'Talent Acquisition Specialist',
   scheduledAt: 'Tue, 22 Jul 2026, 05:00 PM', additionalInfo: '-',
-  interviewStatus: 'Scheduled', panelSuggestion: 'Pending',
+  interviewStatus: 'Pending', panelSuggestion: 'Pending',
   ...EXT_ARJUN_SIDEBAR,
 };
 
@@ -42,9 +42,67 @@ const EXT_OFFLINE_CTX: ExternalInviteContext = {
   evaluationCriteria: ['Communication skills', 'Cultural alignment', 'Team collaboration'],
   interviewPanel: ['Michael Park'], scheduledByName: 'Michael Park', scheduledByRole: 'Recruitment Lead',
   scheduledAt: 'Wed, 23 Jul 2026, 11:00 AM', additionalInfo: 'Please arrive 10 minutes early for reception check-in.',
-  interviewStatus: 'Scheduled', panelSuggestion: 'Pending',
+  interviewStatus: 'Pending', panelSuggestion: 'Pending',
   ...EXT_ARJUN_SIDEBAR,
 };
+
+/* Config › Manage External Panel needs volume like staging (one external member sits in 22 interviews
+   across 17 job applications there). Deterministic, so every reload shows the same list. */
+const BULK_PANEL_NAMES = [
+  'Oliver Grant', 'Sophia Turner', 'Liam Foster', 'Ava Mitchell', 'Noah Bennett', 'Mia Hughes', 'Ethan Brooks',
+  'Isla Parker', 'Lucas Reed', 'Chloe Morgan', 'Mason Clarke', 'Lily Cooper', 'Henry Ward', 'Ella Price',
+  'Jack Russell', 'Grace Kelly', 'Leo Carter', 'Ruby Evans', 'Owen Murphy', 'Zoe Hayes', 'Daniel Ross',
+  'Hannah Fisher', 'Samuel Hart', 'Nora Walsh', 'Caleb Stone',
+];
+const BULK_CANDIDATES = [
+  { id: '3', name: 'Arjun Mehta', job: 'Flutter Developer', bu: 'MindInventory' },
+  { id: '1', name: 'Mahesh Patel', job: 'React Developer', bu: 'MindInventory' },
+  { id: '9', name: 'Amit Kumar', job: 'React Developer', bu: 'MindInventory' },
+  { id: '2', name: 'Priya Shah', job: 'UI/UX Designer', bu: 'MindInventory' },
+  { id: '5', name: 'Rahul Joshi', job: 'Project Manager', bu: '300Mind' },
+  { id: '4', name: 'Sneha Patel', job: 'Business Analyst', bu: 'MindInventory' },
+  { id: '6', name: 'Kavya Rao', job: '2D Artist', bu: 'MindInventory' },
+  { id: 'c4', name: 'Ananya Sharma', job: 'UX Designer', bu: 'MindInventory' },
+  { id: 'c6', name: 'Neha Kulkarni', job: 'Business Analyst', bu: '300Mind' },
+  { id: 'ps1', name: 'Sanjay Kumar', job: 'Node.js Backend Engineer', bu: 'MindInventory' },
+  { id: 'ps6', name: 'Priyanka Rao', job: 'QA Engineer', bu: 'MindInventory' },
+  { id: 'ps3', name: 'Kiran Shah', job: 'QA Engineer', bu: '300Mind' },
+  { id: 'ps4', name: 'Pooja Nair', job: 'React Developer', bu: 'MindInventory' },
+  { id: 'ps5', name: 'Arun Verma', job: 'DevOps Engineer', bu: '300Mind' },
+  { id: 'c5', name: 'Vikram Nair', job: 'Senior Backend Engineer', bu: 'MindInventory' },
+  { id: 'c7', name: 'Arjun Verma', job: 'Full Stack Developer', bu: 'MindInventory' },
+  { id: '7', name: 'Nikhil Sharma', job: 'Node.js Engineer', bu: 'MindInventory' },
+  { id: '8', name: 'Deepa Verma', job: 'QA Engineer', bu: '300Mind' },
+];
+const BULK_ROUNDS = ['Technical Round', 'HR Round', 'Final Discussion', 'Client Round'];
+const BULK_STATUSES = ['Invited', 'Availability Confirmed', 'Availability Confirmed', 'Availability Declined'] as const;
+const BULK_INTERVIEW_STATUSES = ['Completed', 'Pending', 'Completed', 'Cancelled', 'Completed', 'Pending', 'Completed'] as const;
+// interviews per member: a few heavy users, many light ones, some with none yet
+const BULK_LOAD = [22, 18, 15, 12, 11, 9, 8, 8, 7, 6, 6, 5, 5, 4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 0, 0];
+const DAY = 86400000;
+// One page of members (Yashang 7-Dec): the first 8 carry interviews, plus 2 manual members with none yet.
+const EXT_BULK_INVITES = BULK_PANEL_NAMES.slice(0, 8).flatMap((full, m) => {
+  const [first, last] = full.split(' ');
+  const email = `${first}.${last}@external.com`.toLowerCase();
+  return Array.from({ length: BULK_LOAD[m] }, (_, k) => {
+    const cand = BULK_CANDIDATES[(m * 5 + Math.floor(k / 2)) % BULK_CANDIDATES.length];
+    const roundNo = (k % 2) + 1 + (m % 2);
+    const when = new Date(Date.UTC(2026, 0, 6) + ((m * 11 + k * 9) % 330) * DAY);
+    return {
+      id: `ext-bulk-${m}-${k}`, email, name: full,
+      accessToken: `ext-bulk-${m}-${k}-token`, status: BULK_STATUSES[(m + k) % BULK_STATUSES.length],
+      candidateId: cand.id, roundId: `bulk-${cand.id}-r${roundNo}`, roundNo,
+      context: {
+        ...EXT_ONLINE_CTX, candidateName: cand.name, cvUrl: `${cand.name.replace(' ', '_')}_Resume.pdf`,
+        jobTitle: cand.job, businessUnit: cand.bu, roundName: BULK_ROUNDS[(roundNo - 1) % BULK_ROUNDS.length],
+        interviewDate: when.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace(/,/g, ''),
+        interviewTime: ['10:00 AM', '11:30 AM', '02:00 PM', '04:30 PM'][(m + k) % 4],
+        interviewStatus: BULK_INTERVIEW_STATUSES[(m + k) % BULK_INTERVIEW_STATUSES.length],
+      },
+      createdAt: new Date(when.getTime() - 4 * DAY).toISOString(),
+    };
+  });
+});
 
 export const initialState: AppState = {
   jobs: [
@@ -1879,14 +1937,14 @@ Design is a first-class citizen at MindInventory. You will work on products that
     // ── Seeded external invites on candidate '3' (Arjun Mehta, Flutter Developer, MindInventory) ──
     // Round 1 — Online (Google Meet) — 4 panelists in different states
     {
-      id: 'ext-inv-1', email: 'alice.johnson@external.com', name: 'Alice Johnson',
+      id: 'ext-inv-1', email: 'oliver.grant@external.com', name: 'Oliver Grant',
       accessToken: 'ext-invited', status: 'Invited' as const,
       candidateId: '3', roundId: 'r3-online', roundNo: 1,
       context: { ...EXT_ONLINE_CTX },
       createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
     },
     {
-      id: 'ext-inv-2', email: 'bob.williams@external.com', name: 'Bob Williams',
+      id: 'ext-inv-2', email: 'sophia.turner@external.com', name: 'Sophia Turner',
       accessToken: 'ext-confirmed', status: 'Availability Confirmed' as const,
       availability: { available: true, note: 'Happy to join. Looking forward to it.' },
       candidateId: '3', roundId: 'r3-online', roundNo: 1,
@@ -1895,7 +1953,7 @@ Design is a first-class citizen at MindInventory. You will work on products that
     },
     {
       // Interview date already past → the feedback form is OPEN on the token page.
-      id: 'ext-inv-ready', email: 'rahul.krishnan@external.com', name: 'Rahul Krishnan',
+      id: 'ext-inv-ready', email: 'liam.foster@external.com', name: 'Liam Foster',
       accessToken: 'ext-ready', status: 'Availability Confirmed' as const,
       availability: { available: true, note: 'Done — happy to share my feedback.' },
       candidateId: '3', roundId: 'r3-online', roundNo: 1,
@@ -1903,7 +1961,7 @@ Design is a first-class citizen at MindInventory. You will work on products that
       createdAt: new Date(Date.now() - 86400000 * 6).toISOString(),
     },
     {
-      id: 'ext-inv-declined', email: 'emma.clarke@external.com', name: 'Emma Clarke',
+      id: 'ext-inv-declined', email: 'ava.mitchell@external.com', name: 'Ava Mitchell',
       accessToken: 'ext-declined', status: 'Availability Declined' as const,
       availability: { available: false, note: 'I am travelling that week — happy to help any day after the 28th.' },
       candidateId: '3', roundId: 'r3-online', roundNo: 1,
@@ -1911,7 +1969,7 @@ Design is a first-class citizen at MindInventory. You will work on products that
       createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
     },
     {
-      id: 'ext-inv-4', email: 'dan.brown@external.com', name: 'Dan Brown',
+      id: 'ext-inv-4', email: 'noah.bennett@external.com', name: 'Noah Bennett',
       accessToken: 'ext-cancelled', status: 'Cancelled' as const,
       candidateId: '3', roundId: 'r3-online', roundNo: 1,
       context: { ...EXT_ONLINE_CTX },
@@ -1919,7 +1977,7 @@ Design is a first-class citizen at MindInventory. You will work on products that
     },
     // Round 2 — Offline (BU venue) — 1 panelist (Invited)
     {
-      id: 'ext-inv-5', email: 'eve.wilson@external.com', name: 'Eve Wilson',
+      id: 'ext-inv-5', email: 'mia.hughes@external.com', name: 'Mia Hughes',
       accessToken: 'ext-offline', status: 'Invited' as const,
       candidateId: '3', roundId: 'r3-offline', roundNo: 2,
       context: { ...EXT_OFFLINE_CTX },
@@ -1928,7 +1986,7 @@ Design is a first-class citizen at MindInventory. You will work on products that
     // Round 3 — Final Discussion (online, already held) — demonstrates SHARED feedback:
     // Carol submitted on behalf of the panel; Grace (a peer) sees it attributed, read-only.
     {
-      id: 'ext-inv-3', email: 'carol.davis@external.com', name: 'Carol Davis',
+      id: 'ext-inv-3', email: 'ethan.brooks@external.com', name: 'Ethan Brooks',
       accessToken: 'ext-feedback', status: 'Feedback Submitted' as const,
       availability: { available: true },
       feedback: {
@@ -1943,13 +2001,18 @@ Design is a first-class citizen at MindInventory. You will work on products that
       createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
     },
     {
-      id: 'ext-inv-peer', email: 'grace.lee@external.com', name: 'Grace Lee',
+      id: 'ext-inv-peer', email: 'isla.parker@external.com', name: 'Isla Parker',
       accessToken: 'ext-peer', status: 'Availability Confirmed' as const,
       availability: { available: true, note: 'Glad to be on the panel.' },
       candidateId: '3', roundId: 'r3-final', roundNo: 3,
       context: { ...EXT_ONLINE_CTX, roundName: 'Final Discussion', interviewDate: 'Tue, 21 Jul 2026', interviewTime: '03:00 PM' },
       createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
     },
+    ...EXT_BULK_INVITES,
+  ],
+  externalPanelMembers: [
+    { id: 'demo-external-1', first_name: 'Nora', last_name: 'Walsh', email: 'nora.walsh@external.com', created_at: '2026-12-03T10:00:00.000Z', created_by: 'Super User' },
+    { id: 'demo-external-2', first_name: 'Caleb', last_name: 'Stone', email: 'caleb.stone@external.com', created_at: '2026-12-01T10:00:00.000Z', created_by: 'Super User', updated_at: '2026-12-04T11:20:00.000Z', updated_by: 'Super User' },
   ],
   currentUser: null,
   alumniVerified: {

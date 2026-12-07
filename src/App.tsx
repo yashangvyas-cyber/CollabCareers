@@ -6,6 +6,8 @@ import CRMJobDetailPage from './pages/crm/CRMJobDetailPage';
 import CandidateDetailPage from './pages/crm/CandidateDetailPage';
 import JobApplicationsPage from './pages/crm/JobApplicationsPage';
 import OperationalConfigPage from './pages/crm/OperationalConfigPage';
+import ExternalPanelPage from './pages/crm/ExternalPanelPage';
+import ExternalPanelDetailPage from './pages/crm/ExternalPanelDetailPage';
 import CareerPortalPage from './pages/crm/CareerPortalPage';
 import TalentPoolPage from './pages/crm/TalentPoolPage';
 import TalentPoolDetailsPage from './pages/crm/TalentPoolDetailsPage';
@@ -56,6 +58,8 @@ function App() {
         <Route path="/crm/talent-pool/:candidateId" element={<TalentPoolDetailsPage />} />
         <Route path="/crm/talent-pool" element={<TalentPoolPage />} />
         <Route path="/crm/config" element={<OperationalConfigPage />} />
+        <Route path="/crm/config/external-panel" element={<ExternalPanelPage />} />
+        <Route path="/crm/config/external-panel/:email" element={<ExternalPanelDetailPage />} />
         <Route path="/crm/career-portal" element={<CareerPortalPage />} />
         {/* External Panelist — public, no auth, no simulator */}
         <Route path="/panel/:token" element={<PanelistPage />} />

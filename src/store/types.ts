@@ -289,10 +289,22 @@ export interface ExternalInvite {
   availability?: ExternalAvailability;
   feedback?: ExternalFeedback;
   candidateId: string;
+  job_application_id?: string;
   roundId: string;
   roundNo: number;
   context: ExternalInviteContext;
   createdAt: string;
+}
+
+export interface ExternalPanelMember {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  created_at: string;
+  created_by?: string;
+  updated_at?: string;
+  updated_by?: string;
 }
 
 export interface AppState {
@@ -304,6 +316,7 @@ export interface AppState {
   discardedApplicationIds: string[];
   invites: TalentInvite[];
   externalInvites: ExternalInvite[];
+  externalPanelMembers: ExternalPanelMember[];
   currentUser: Candidate | null;
   alumniVerified: {
     verified: boolean;

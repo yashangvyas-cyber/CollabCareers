@@ -6,6 +6,7 @@ import { resolveBranding } from '../../lib/businessUnits';
 import BuLogo from '../../components/panelist/BuLogo';
 import InvalidLinkScreen from '../../components/panelist/InvalidLinkScreen';
 import type { PanelSuggestion } from '../../store/types';
+import { INTERVIEW_STATUS_PILL, toInterviewStatus } from '../../lib/externalPanel';
 
 const SUGGESTION_STYLE: Record<string, { bg: string; border: string; text: string }> = {
   'Should Hire':    { bg: 'rgb(240,253,244)', border: 'rgb(187,247,208)', text: 'rgb(22,101,52)'  },
@@ -468,8 +469,8 @@ function PanelistView({ token }: { token?: string }) {
                   <div className="flex gap-8 shrink-0">
                     <div>
                       <RLabel>Interview Status</RLabel>
-                      <span className="inline-flex items-center rounded-2xl border font-medium text-xs py-0.5 px-2.5 mt-2 bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]">
-                        {ctx.interviewStatus ?? 'Scheduled'}
+                      <span className={`inline-flex items-center rounded-2xl border font-medium text-xs py-0.5 px-2.5 mt-2 ${INTERVIEW_STATUS_PILL[toInterviewStatus(ctx.interviewStatus)]}`}>
+                        {toInterviewStatus(ctx.interviewStatus)}
                       </span>
                     </div>
                     <div>

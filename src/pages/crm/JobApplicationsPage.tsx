@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../store/AppContext';
 import ScheduleInterviewDrawer from '../../components/ScheduleInterviewDrawer';
+import { findApplicationId } from '../../lib/externalPanel';
 
 // ── Terminal chip colour definitions ──────────────────────────────────────────
 const TERMINAL_CHIPS = [
@@ -119,7 +120,11 @@ export default function JobApplicationsPage() {
   const candRef = useRef<HTMLDivElement>(null);
 
   // ── Schedule Interview Drawer state ──
-  const [schedContext, setSchedContext] = useState<any>(null);
+  const [schedContext, setSchedContext] = useState<(typeof candidatesData)[number] | null>(null);
+  const scheduledJobTitle = schedContext?.job.replace(/\s*\([^)]*\)$/, '') ?? '';
+  const scheduledApplicationId = schedContext && findApplicationId(
+    applications, jobs, schedContext.candidateId, scheduledJobTitle, schedContext.businessUnit,
+  );
   const [schedToast, setSchedToast] = useState('');
 
   const handleScheduled = (msg: string) => {
@@ -691,7 +696,8 @@ export default function JobApplicationsPage() {
       <ScheduleInterviewDrawer
         candidateName={schedContext?.name ?? ''}
         candidateId={schedContext?.candidateId ?? ''}
-        jobTitle={schedContext?.job?.replace(/\s*\([^)]*\)$/, '') ?? ''}
+        applicationId={scheduledApplicationId ?? undefined}
+        jobTitle={scheduledJobTitle}
         businessUnit={schedContext?.businessUnit ?? 'MindInventory'}
         evaluationCriteria={[]}
         resumeUrl={undefined}
