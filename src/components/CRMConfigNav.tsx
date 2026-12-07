@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useApp } from '../store/AppContext';
 
 // Existing Config module list from OperationalConfigPage.tsx and CareerPortalPage.tsx.
 const moduleItems = [
@@ -16,6 +17,9 @@ const moduleItems = [
 export default function CRMConfigNav() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { operationalConfig } = useApp();
+  // Operational Config › External Panelists switch off → the item leaves this list
+  const items = moduleItems.filter((item) => item.path !== '/crm/config/external-panel' || operationalConfig.allowExternalPanel);
 
   return (
     <div className="w-[220px] shrink-0">
@@ -27,7 +31,7 @@ export default function CRMConfigNav() {
           </button>
         </div>
         <nav className="py-1">
-          {moduleItems.map((item) => (
+          {items.map((item) => (
             <button
               key={item.name}
               aria-current={item.path === pathname ? 'page' : undefined}

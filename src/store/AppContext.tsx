@@ -29,6 +29,7 @@ interface AppContextType extends AppState {
   addExternalPanelists: (invites: ExternalInvite[]) => void;
   saveExternalPanelMember: (originalEmail: string | null, firstName: string, lastName: string, email: string) => string | undefined;
   removeExternalPanelMember: (email: string) => void;
+  saveOperationalConfig: (allowExternalPanel: boolean) => void;
   submitExternalAvailability: (token: string, availability: ExternalAvailability) => void;
   submitExternalFeedback: (token: string, feedback: ExternalFeedback) => void;
   cancelExternalInvite: (id: string) => void;
@@ -153,6 +154,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           ...(parsed.externalPanelMembers ?? []).filter((saved: { id: string; email: string }) =>
             !saved.id.startsWith('demo-external-') && !RETIRED_DEMO_EMAILS.has(saved.email.toLowerCase())),
         ],
+        operationalConfig: { ...initialState.operationalConfig, ...(parsed.operationalConfig ?? {}) },
         portalConfig: {
           ...initialState.portalConfig,
           ...(parsed.portalConfig ?? {}),
@@ -489,6 +491,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   };
 
+  const saveOperationalConfig = (allowExternalPanel: boolean) => {
+    setState(prev => ({ ...prev, operationalConfig: { allowExternalPanel, updatedBy: `${CURRENT_RECRUITER} (NS-882)`, updatedAt: new Date().toISOString() } }));
+  };
+
   const removeExternalPanelMember = (email: string) => {
     const key = emailKey(email);
     setState(prev => ({ ...prev, externalPanelMembers: prev.externalPanelMembers.filter(member => emailKey(member.email) !== key) }));
@@ -581,6 +587,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         addExternalPanelists,
         saveExternalPanelMember,
         removeExternalPanelMember,
+        saveOperationalConfig,
         submitExternalAvailability,
         submitExternalFeedback,
         cancelExternalInvite,

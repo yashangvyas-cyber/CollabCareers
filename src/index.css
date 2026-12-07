@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./icomoon.css";
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
@@ -30,7 +31,7 @@ body {
    The live app styles every control with the responsive triple
    `2xl:… 2xl-to-xl:… <base>` plus a few custom colours. These are declared
    here so class strings copied verbatim out of the staging DOM actually apply. */
-@custom-variant 2xl-to-xl (@media (min-width: 1280px) and (max-width: 1535px));
+@custom-variant 2xl-to-xl (@media (min-width: 1500px) and (max-width: 1680px));   /* live app CSS (_design-system/app-css/index-541540e9.css): 1500–1680px */
 
 @theme {
   --color-error-500: #F04438;
@@ -55,3 +56,32 @@ body {
 .focus\:shadow-outline-purple:focus {
   box-shadow: 0 0 0 3px rgba(53, 56, 205, 0.1);
 }
+
+/* Look-up filter (Recruitment › Interviews, live 7-Dec-2026). Rules copied from the live app CSS
+   (CollabCrawl/_kit/src/dropdowns-live.css = the app's own stylesheet + react-select emotion classes).
+   .rs-ms-* = the value multi-select; values from getComputedStyle on live (modules/recruitment/dom/lookup_live_2026-12-07_steps2.json). */
+.tick-checkbox[type="checkbox"] { height: 20px; width: 20px; min-width: 18px; min-height: 18px; appearance: none; border-radius: 4px; outline: none; transition-duration: 0.3s; background-color: rgb(255, 255, 255); cursor: pointer; }
+.tick-checkbox[type="checkbox"]:hover { border: 1px solid rgb(68, 76, 231); background: rgb(224, 234, 255); }
+.tick-checkbox[type="checkbox"]:checked { background-color: rgb(224, 234, 255); position: relative; border: 1px solid rgb(68, 76, 231); }
+.tick-checkbox[type="checkbox"]:checked::after { content: ""; display: block; text-align: center; position: absolute; left: 0px; right: 0px; margin: 0px auto; top: 50%; transform: translateY(-50%); background: url("data:image/svg+xml,%3Csvg width='10' height='8' viewBox='0 0 10 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M9 1L3.5 6.5L1 4' stroke='%23444CE7' stroke-width='1.6666' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center center no-repeat; width: 10px; height: 8px; }
+.css-1ff06q0-control { align-items: center; cursor: pointer; display: flex; flex-wrap: wrap; justify-content: space-between; min-height: 38px; position: relative; transition: 100ms; background-color: rgb(255, 255, 255); border-color: rgb(204, 204, 204); border-radius: 4px; border-style: solid; border-width: 1px; box-sizing: border-box; outline: 0px !important; }
+.css-lyfcf-control { align-items: center; cursor: pointer; display: flex; flex-wrap: wrap; justify-content: space-between; min-height: 38px; position: relative; transition: 100ms; background-color: rgb(255, 255, 255); border-color: rgb(249, 250, 251); border-radius: 4px; border-style: solid; border-width: 1px; box-shadow: rgb(249, 250, 251) 0px 0px 0px 1px; box-sizing: border-box; outline: 0px !important; }
+.css-1xz9i25 { align-items: center; display: grid; flex: 1 1 0%; flex-wrap: wrap; position: relative; overflow: hidden; padding: 2px 0px 2px 1px; box-sizing: border-box; }
+.css-1dimb5e-singleValue { grid-area: 1 / 1 / 2 / 3; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgb(51, 51, 51); margin-left: 2px; margin-right: 2px; box-sizing: border-box; }
+.css-eybemu { align-items: center; align-self: stretch; display: flex; flex-shrink: 0; box-sizing: border-box; padding-left: 0px; }
+.css-b62m3t-container { position: relative; box-sizing: border-box; }
+.css-1nmdiq5-menu { top: 100%; position: absolute; width: 100%; z-index: 1; background-color: rgb(255, 255, 255); border-radius: 4px; box-shadow: rgba(0, 0, 0, 0.1) 0px 0px 0px 1px, rgba(0, 0, 0, 0.1) 0px 4px 11px; margin-bottom: 8px; margin-top: 8px; box-sizing: border-box; }
+.css-qr46ko { max-height: 300px; overflow-y: auto; position: relative; padding-bottom: 4px; padding-top: 4px; box-sizing: border-box; }
+.css-ts4ox6-option { cursor: default; display: block; font-size: inherit; width: 100%; user-select: none; background-color: rgb(68, 76, 231); color: white; padding: 8px 12px; box-sizing: border-box; }
+.css-1lmhnew-option { cursor: default; display: block; font-size: inherit; width: 100%; user-select: none; background-color: white; color: black; padding: 8px 12px; box-sizing: border-box; }
+.css-1jqq78o-placeholder { grid-area: 1 / 1 / 2 / 3; color: rgb(128, 128, 128); margin-left: 2px; margin-right: 2px; box-sizing: border-box; }
+.css-1wy0on6 { align-items: center; align-self: stretch; display: flex; flex-shrink: 0; box-sizing: border-box; }
+.css-8mmkcg { display: inline-block; fill: currentcolor; line-height: 1; stroke: currentcolor; stroke-width: 0; }
+.rs-ms-control { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; min-height: 34px; background: rgb(255, 255, 255); border: 0; border-radius: 4px; color: rgb(29, 41, 57); font-size: 14px; cursor: default; }
+.rs-ms-values { display: flex; flex: 1 1 0%; flex-wrap: wrap; align-items: center; gap: 2px; padding: 2px 0 2px 1px; overflow: hidden; }
+.rs-ms-menu { position: absolute; top: 100%; left: 0; min-width: 100%; z-index: 20; background: rgb(255, 255, 255); border-radius: 4px; box-shadow: rgba(0, 0, 0, 0.1) 0px 0px 0px 1px, rgba(0, 0, 0, 0.1) 0px 4px 11px 0px; margin: 8px 0; color: rgb(29, 41, 57); }
+.rs-ms-option { display: flex; align-items: center; padding: 8px 12px; font-size: 12px; cursor: pointer; white-space: nowrap; background: transparent; }
+.rs-ms-option[aria-selected="true"] { background: rgb(242, 244, 247); }
+/* react-select default indicator separator / chevron (not in the captured stylesheet) */
+.rs-ms-sep { align-self: stretch; width: 1px; background-color: hsl(0, 0%, 80%); margin: 8px 0; }
+.rs-ms-ind { display: flex; color: hsl(0, 0%, 80%); padding: 8px; }

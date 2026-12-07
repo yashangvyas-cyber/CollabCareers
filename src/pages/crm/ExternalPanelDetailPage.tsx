@@ -4,12 +4,28 @@ import CRMLayout from '../../components/CRMLayout';
 import { emailKey, findApplicationId, getExternalPanelDirectory, interviewStatusOf, panelReplyOf, INTERVIEW_STATUS_PILL, PANEL_REPLY_PILL } from '../../lib/externalPanel';
 import type { InterviewStatusLabel, PanelReplyLabel } from '../../lib/externalPanel';
 import { useApp } from '../../store/AppContext';
+import FilterBar, { ListHead, matchChips } from '../../components/FilterBar';
+import type { FilterChip, FilterField } from '../../components/FilterBar';
 
 /* Frame copied from this prototype's Job detail page (CRMJobDetailPage: left info panel + right pane
    with a tab bar). Tables use the live config table classes (config__interview_rounds.html).
    DIVERGES: NEW — CollabCRM has no external panel detail page today. */
 
 const PAGE_SIZE = 10;
+
+type IvRow = { candidate: string; job: string; bu: string; round: string; date: string; interviewStatus: string; reply: string };
+const uniq = (v: string[]) => [...new Set(v.filter(Boolean))].sort();
+// Field names + icons copied from the live Recruitment › Interviews look-up list (7-Dec-2026); Availability is this page's own column.
+const FIELD_DEFS: Array<Omit<FilterField, 'options'> & { all?: string[] }> = [
+  { key: 'candidate', label: 'Candidate Name', icon: 'user-01', get: (r: IvRow) => r.candidate },
+  { key: 'job', label: 'Applied Job', icon: 'clipboard-check', get: (r: IvRow) => r.job },
+  { key: 'bu', label: 'Business Unit', icon: 'building-07', get: (r: IvRow) => r.bu },
+  { key: 'round', label: 'Round Name', icon: 'user-01', get: (r: IvRow) => r.round },
+  { key: 'date', label: 'Interview Date', icon: 'calendar', get: (r: IvRow) => r.date },
+  { key: 'status', label: 'Interview Status', icon: 'file-question-02', get: (r: IvRow) => r.interviewStatus, all: ['Pending', 'Completed', 'Cancelled'] },
+  { key: 'reply', label: 'Availability', icon: 'check-square', get: (r: IvRow) => r.reply, all: ['Invited', 'Availability Confirmed', 'Availability Declined'] },
+];
+let FILTER_FIELDS: FilterField[] = [];
 const TH = '2xl:py-2.5 py-1.5 2xl:px-6 px-4 whitespace-nowrap 2xl:text-sm text-xs font-medium text-gray-600 text-left bg-gray-50';
 const TDW = '2xl:px-6 px-4 2xl:py-2.5 py-1.5 2xl:text-sm text-xs text-gray-600 text-left';
 const TD = 'whitespace-nowrap 2xl:px-6 px-4 2xl:py-2.5 py-1.5 2xl:text-sm text-xs text-gray-600 text-left';
@@ -20,12 +36,12 @@ function stamp(iso?: string) {
   return `${String(d.getDate()).padStart(2, '0')}-${d.toLocaleString('en-US', { month: 'short' })}-${d.getFullYear()}, ${d.toLocaleString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}`;
 }
 
-type Tab = 'interviews' | 'applications';
 
 export default function ExternalPanelDetailPage() {
   const { email = '' } = useParams();
   const { externalInvites, externalPanelMembers, applications, jobs } = useApp();
-  const [tab, setTab] = useState<Tab>('interviews');
+  const [chips, setChips] = useState<FilterChip[]>([]);
+  const [quick, setQuick] = useState('');
   const [page, setPage] = useState(1);
 
   const member = useMemo(() =>
@@ -66,10 +82,12 @@ export default function ExternalPanelDetailPage() {
   }
 
   const name = `${member.firstName} ${member.lastName}`.trim() || member.email;
-  const rows = tab === 'interviews' ? interviews : apps;
-  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  FILTER_FIELDS = FIELD_DEFS.map(({ all, ...f }) => ({ ...f, options: all ?? uniq(interviews.map(iv => f.get(iv))) }));
+  // Quick Search = live "Search by candidate name or round name..." (Recruitment › Interviews, 7-Dec-2026)
+  const ql = quick.toLowerCase();
+  const shown = interviews.filter(iv => matchChips(chips, FILTER_FIELDS, iv) && (!ql || iv.candidate.toLowerCase().includes(ql) || iv.round.toLowerCase().includes(ql)));
+  const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const from = (page - 1) * PAGE_SIZE;
-  const switchTab = (next: Tab) => { setTab(next); setPage(1); };
 
   return (
     <CRMLayout breadcrumbs={[
@@ -104,40 +122,27 @@ export default function ExternalPanelDetailPage() {
               <p className="text-xs text-[#6B7280]">{stamp(member.createdAt)}</p>
             </div>
             <div>
-              <p className="text-xs text-[#9CA3AF]">Updated by</p>
+              <p className="text-xs text-[#9CA3AF]">Last modified by</p>
               <p className="text-xs font-medium text-[#374151] mt-0.5">{member.updatedBy ?? '-'}</p>
               {member.updatedAt && <p className="text-xs text-[#6B7280]">{stamp(member.updatedAt)}</p>}
             </div>
           </div>
         </aside>
 
-        {/* Right pane */}
+        {/* Right pane — one Interviews list (Yashang 7-Dec: Job Applications tab removed; the look-up filter total answers
+            "rounds with this member"). Header pill + filter bar copied from the live list (kit ListHead / FilterBand / FilterBar). */}
         <div className="flex-1 flex flex-col min-w-0 bg-[#F4F5FA]">
-          <div className="bg-white border-b border-[#E5E7EB] px-5 py-2 flex items-center">
-            <nav className="flex gap-1">
-              {([['interviews', 'Interviews', interviews.length], ['applications', 'Job Applications', apps.length]] as const).map(([key, label, count]) => (
-                <button key={key} type="button" onClick={() => switchTab(key)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${tab === key ? 'text-[#4F46E5] bg-[#EEF2FF]' : 'text-[#6B7280] hover:text-[#374151] hover:bg-[#F3F4F6]'}`}>
-                  {label}
-                  <span className={`ml-1.5 text-xs border rounded-full px-1.5 py-0 ${tab === key ? 'border-[#4F46E5] text-[#4F46E5]' : 'border-[#D1D5DB] text-[#6B7280]'}`}>{count}</span>
-                </button>
-              ))}
-            </nav>
-          </div>
-
           <div className="flex-1 overflow-y-auto p-4">
-            <div className="rounded-lg bg-white border border-gray-200">
-              <div className="overflow-auto">
+            <div className="rounded-lg bg-white">
+              <ListHead title="Interviews" from={shown.length ? from + 1 : 0} to={Math.min(from + PAGE_SIZE, shown.length)} total={shown.length} noun="Interviews" />
+              <div className="bg-gray-200 border-l border-r border-gray-200"><FilterBar fields={FILTER_FIELDS} chips={chips} onApply={(next) => { setChips(next); setPage(1); }} onQuick={(t) => { setQuick(t); setPage(1); }} /></div>
+              <div className="overflow-auto border-x border-b border-gray-200 rounded-b-lg">
                 <table className="min-w-full divide-y divide-gray-200">
                   <thead>
-                    {tab === 'interviews' ? (
-                      <tr>{['No.', 'Candidate', 'Job', 'Business Unit', 'Round', 'Interview Date', 'Interview Status', 'Availability'].map(h => <th key={h} className={TH}>{h}</th>)}</tr>
-                    ) : (
-                      <tr>{['No.', 'Candidate', 'Job', 'Business Unit', 'Rounds with this member'].map(h => <th key={h} className={TH}>{h}</th>)}</tr>
-                    )}
+                    <tr>{['No.', 'Candidate', 'Job', 'Business Unit', 'Round', 'Interview Date', 'Interview Status', 'Availability'].map(h => <th key={h} className={TH}>{h}</th>)}</tr>
                   </thead>
                   <tbody className="divide-y divide-[#EAEAEA] bg-white">
-                    {tab === 'interviews' && interviews.slice(from, from + PAGE_SIZE).map((iv, i) => (
+                    {shown.slice(from, from + PAGE_SIZE).map((iv, i) => (
                       <tr key={iv.key} className="h-[65px] group hover:bg-gray-50">
                         <td className={`${TD} w-[1%]`}><p className="text-gray-900 font-medium">{from + i + 1}</p></td>
                         <td className={TDW}><Link to={`/crm/candidates/${iv.candidateId}`} className="text-[#3538CD] font-medium hover:underline">{iv.candidate}</Link></td>
@@ -149,34 +154,30 @@ export default function ExternalPanelDetailPage() {
                         <td className={TD}><span className={`inline-flex w-max items-center rounded-full border text-[10px] font-semibold px-2 py-0.5 ${PANEL_REPLY_PILL[iv.reply]}`}>{iv.reply}</span></td>
                       </tr>
                     ))}
-                    {tab === 'applications' && apps.slice(from, from + PAGE_SIZE).map((a, i) => (
-                      <tr key={a.key} className="h-[65px] group hover:bg-gray-50">
-                        <td className={`${TD} w-[1%]`}><p className="text-gray-900 font-medium">{from + i + 1}</p></td>
-                        <td className={TD}><Link to={`/crm/candidates/${a.candidateId}`} className="text-[#3538CD] font-medium hover:underline">{a.candidate}</Link></td>
-                        <td className={TD}>{a.job}</td>
-                        <td className={TD}>{a.bu}</td>
-                        <td className={TD}>{a.rounds}</td>
-                      </tr>
-                    ))}
-                    {rows.length === 0 && (
-                      <tr><td colSpan={7} className="px-6 py-8 text-center text-sm text-gray-600">
+                    {interviews.length === 0 && (
+                      <tr><td colSpan={8} className="px-6 py-8 text-center text-sm text-gray-600">
                         {name} is ready to pick in Schedule Interview. Interviews show here once they are scheduled.
+                      </td></tr>
+                    )}
+                    {interviews.length > 0 && shown.length === 0 && (
+                      <tr><td colSpan={8} className="px-6 py-8 text-center text-sm text-gray-600">
+                        Remove a filter to see more interviews.
                       </td></tr>
                     )}
                   </tbody>
                 </table>
-              </div>
-              <div className="px-4 py-3 flex items-center justify-between border-t border-gray-200">
-                <span className="text-xs text-gray-500">{rows.length === 0 ? '0' : `${from + 1}-${Math.min(from + PAGE_SIZE, rows.length)}`} of {rows.length}</span>
-                <div className="flex items-center gap-1">
-                  <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}
-                    className="px-3 py-1.5 text-xs text-[#6B7280] border border-[#E5E7EB] rounded-lg hover:bg-[#F9FAFB] disabled:opacity-50">← Previous</button>
-                  {Array.from({ length: pageCount }, (_, i) => i + 1).map(n => (
-                    <button key={n} type="button" onClick={() => setPage(n)}
-                      className={n === page ? 'w-7 h-7 text-xs font-semibold bg-[#4F46E5] text-white rounded-lg' : 'w-7 h-7 text-xs text-[#6B7280] rounded-lg hover:bg-[#F9FAFB]'}>{n}</button>
-                  ))}
-                  <button type="button" disabled={page === pageCount} onClick={() => setPage(page + 1)}
-                    className="px-3 py-1.5 text-xs text-[#6B7280] border border-[#E5E7EB] rounded-lg hover:bg-[#F9FAFB] disabled:opacity-50">Next →</button>
+                <div className="px-4 py-3 flex items-center justify-between border-t border-gray-200">
+                  <span className="text-xs text-gray-500">{shown.length === 0 ? '0' : `${from + 1}-${Math.min(from + PAGE_SIZE, shown.length)}`} of {shown.length}</span>
+                  <div className="flex items-center gap-1">
+                    <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}
+                      className="px-3 py-1.5 text-xs text-[#6B7280] border border-[#E5E7EB] rounded-lg hover:bg-[#F9FAFB] disabled:opacity-50">← Previous</button>
+                    {Array.from({ length: pageCount }, (_, i) => i + 1).map(n => (
+                      <button key={n} type="button" onClick={() => setPage(n)}
+                        className={n === page ? 'w-7 h-7 text-xs font-semibold bg-[#4F46E5] text-white rounded-lg' : 'w-7 h-7 text-xs text-[#6B7280] rounded-lg hover:bg-[#F9FAFB]'}>{n}</button>
+                    ))}
+                    <button type="button" disabled={page === pageCount} onClick={() => setPage(page + 1)}
+                      className="px-3 py-1.5 text-xs text-[#6B7280] border border-[#E5E7EB] rounded-lg hover:bg-[#F9FAFB] disabled:opacity-50">Next →</button>
+                  </div>
                 </div>
               </div>
             </div>

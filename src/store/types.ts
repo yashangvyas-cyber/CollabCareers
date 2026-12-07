@@ -323,4 +323,6 @@ export interface AppState {
     email: string | null;
   };
   portalConfig: PortalConfig;
+  // Config › Operational Config › External Panelists (Yashang 7-Dec-2026): off = no External Panelists item in Config, no external invite in Schedule Interview
+  operationalConfig: { allowExternalPanel: boolean; updatedBy: string; updatedAt: string };
 }

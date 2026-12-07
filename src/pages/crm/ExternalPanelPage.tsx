@@ -11,7 +11,7 @@ import { useApp } from '../../store/AppContext';
 /* Skeleton copied from the live Recruitment › Config › Interview Rounds page
    (modules/recruitment/dom/config__interview_rounds.html): info banner → card header
    (title + count badge + Add) → grey search bar with Search button → table
-   No. | name | … | Created by | Updated by | Actions (edit + trash, sticky right). */
+   No. | name | … | Created by | Last modified by (Yashang 7-Dec; live Config says "Updated by") | Actions (edit + trash, sticky right). */
 
 const PAGE_SIZE = 10;
 const TH = '2xl:py-2.5 py-1.5 2xl:px-6 px-4 whitespace-nowrap 2xl:text-sm text-xs font-medium text-gray-600 text-left bg-gray-50';
@@ -158,7 +158,7 @@ export default function ExternalPanelPage() {
                     <th className={TH} aria-sort={sort?.key === 'interviews' ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}><button type="button" onClick={() => toggleSort('interviews')} className="flex items-center">Interviews{sortIcon('interviews')}</button></th>
                     <th className={TH} aria-sort={sort?.key === 'applications' ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}><button type="button" onClick={() => toggleSort('applications')} className="flex items-center">Job Applications{sortIcon('applications')}</button></th>
                     <th className={TH} aria-sort={sort?.key === 'created' ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}><button type="button" onClick={() => toggleSort('created')} className="flex items-center">Created by{sortIcon('created')}</button></th>
-                    <th className={TH} aria-sort={sort?.key === 'updated' ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}><button type="button" onClick={() => toggleSort('updated')} className="flex items-center">Updated by{sortIcon('updated')}</button></th>
+                    <th className={TH.replace('whitespace-nowrap', '')} aria-sort={sort?.key === 'updated' ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}><button type="button" onClick={() => toggleSort('updated')} className="flex items-center text-left">Last modified by{sortIcon('updated')}</button></th>
                     <th className={`${TH} sticky right-0 w-[110px]`}>Actions</th>
                   </tr>
                 </thead>

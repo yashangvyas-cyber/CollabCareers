@@ -2019,6 +2019,7 @@ Design is a first-class citizen at MindInventory. You will work on products that
     verified: false,
     email: null,
   },
+  operationalConfig: { allowExternalPanel: true, updatedBy: 'Super User (NS-882)', updatedAt: '2026-03-10T19:30:00' },
   portalConfig: {
     termsUrl: 'https://www.mindinventory.com/terms-of-use.php',
     privacyPolicyUrl: 'https://www.mindinventory.com/privacy-policy.php',

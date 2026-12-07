@@ -39,7 +39,7 @@ export default function ScheduleInterviewDrawer({
   candidateName, candidateId, applicationId, jobTitle, businessUnit, evaluationCriteria,
   resumeUrl, roundCount, open, onClose, onScheduled,
 }: ScheduleDrawerProps) {
-  const { addExternalPanelists, externalInvites, externalPanelMembers } = useApp();
+  const { addExternalPanelists, externalInvites, externalPanelMembers, operationalConfig } = useApp();
 
   const [schedRound, setSchedRound] = useState('');
   const [schedEvalCriteria, setSchedEvalCriteria] = useState<string[]>([]);
@@ -303,8 +303,8 @@ export default function ScheduleInterviewDrawer({
             )}
           </div>
 
-          {/* External Panelists — the new feature field */}
-          <div>
+          {/* External Panelists — the new feature field (shown while Operational Config › Allow External Panelists is on) */}
+          {operationalConfig.allowExternalPanel && <div>
             {/* Heading row — checkbox gate sits inline, right of the label */}
             <div className="flex items-center justify-between mb-1.5">
               <div className="flex items-center gap-1.5">
@@ -439,7 +439,7 @@ export default function ScheduleInterviewDrawer({
                 )}
               </div>
             )}
-          </div>
+          </div>}
 
           {/* Interview Mode */}
           <div>
