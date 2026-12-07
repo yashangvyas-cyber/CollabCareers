@@ -179,7 +179,7 @@ export default function OperationalConfigPage() {
             <hr className="border-t border-gray-200" />
             <div className="p-4">
               <div className="flex rounded-xl border border-indigo-300 bg-indigo-25 text-indigo-700 text-sm p-4">
-                <h3 className="font-semibold">{pending} pending interview{pending === 1 ? ' has' : 's have'} external panelists. They continue as scheduled. New external invites stop from now, and the External Panelists list stays in Config for viewing.</h3>
+                <h3 className="font-semibold">{pending} pending interview{pending === 1 ? ' has' : 's have'} external panelists. They continue as scheduled. From now, adding and inviting external panelists is greyed out; the External Panelists list stays in Config.</h3>
               </div>
             </div>
             <div className="flex gap-3 px-4 pb-4">

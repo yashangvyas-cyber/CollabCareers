@@ -303,8 +303,10 @@ export default function ScheduleInterviewDrawer({
             )}
           </div>
 
-          {/* External Panelists — the new feature field (shown while Operational Config › Allow External Panelists is on) */}
-          {operationalConfig.allowExternalPanel && <div>
+          {/* External Panelists — greyed out while Operational Config › Allow External Panelists is off (Yashang 7-Dec-2026) */}
+          <div aria-disabled={!operationalConfig.allowExternalPanel}>
+            {!operationalConfig.allowExternalPanel && <p className="text-xs text-indigo-700 mb-1.5">Turn on Allow External Panelists in Config › Operational Config to invite external panelists.</p>}
+            <div className={operationalConfig.allowExternalPanel ? '' : 'opacity-50 pointer-events-none select-none'}>
             {/* Heading row — checkbox gate sits inline, right of the label */}
             <div className="flex items-center justify-between mb-1.5">
               <div className="flex items-center gap-1.5">
@@ -439,7 +441,8 @@ export default function ScheduleInterviewDrawer({
                 )}
               </div>
             )}
-          </div>}
+          </div>
+          </div>
 
           {/* Interview Mode */}
           <div>

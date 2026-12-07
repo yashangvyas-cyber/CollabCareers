@@ -127,11 +127,11 @@ export default function ExternalPanelPage() {
                 </div>
               </div>
               <div className="flex gap-2">
-                {/* Add shows while Operational Config › Allow External Panelists is on (Yashang 7-Dec-2026) */}
-                {operationalConfig.allowExternalPanel && <button type="button" onClick={() => setForm({ mode: 'add' })}
-                  className="outline-none font-semibold rounded-lg border hover:opacity-90 px-4 h-9 border-transparent bg-[#3538CD] text-white text-sm">
+                {/* Add is greyed out while Operational Config › Allow External Panelists is off (Yashang 7-Dec-2026) */}
+                <button type="button" disabled={!operationalConfig.allowExternalPanel} title={operationalConfig.allowExternalPanel ? undefined : 'Turn on Allow External Panelists in Operational Config to add panelists'} onClick={() => setForm({ mode: 'add' })}
+                  className="outline-none font-semibold rounded-lg border hover:opacity-90 disabled:cursor-not-allowed disabled:bg-indigo-200 disabled:hover:opacity-100 px-4 h-9 border-transparent bg-[#3538CD] text-white text-sm">
                   Add
-                </button>}
+                </button>
               </div>
             </div>
 
